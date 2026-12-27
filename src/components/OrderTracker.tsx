@@ -27,7 +27,7 @@ function progressFor(o: Order): number {
 
 export function OrderTracker({ order, token, onChange }: { order: Order; token: string; onChange: (o: Order) => void }) {
   const pathRef = useRef<SVGPathElement>(null);
-  const [pt, setPt] = useState({ x: 30, y: 72, angle: 0 });
+  const riderRef = useRef<SVGGElement>(null);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState("");
   const [burst, setBurst] = useState(true);
@@ -38,11 +38,13 @@ export function OrderTracker({ order, token, onChange }: { order: Order; token: 
 
   useEffect(() => {
     const path = pathRef.current;
-    if (!path) return;
+    const rider = riderRef.current;
+    if (!path || !rider) return;
     const len = path.getTotalLength();
     const here = path.getPointAtLength(len * p);
     const ahead = path.getPointAtLength(Math.min(len, len * p + 2));
-    setPt({ x: here.x, y: here.y, angle: (Math.atan2(ahead.y - here.y, ahead.x - here.x) * 180) / Math.PI });
+    const angle = (Math.atan2(ahead.y - here.y, ahead.x - here.x) * 180) / Math.PI;
+    rider.setAttribute("transform", `translate(${here.x} ${here.y}) rotate(${Math.abs(angle) > 80 ? 0 : angle / 3})`);
   }, [p]);
 
   useEffect(() => {
@@ -83,7 +85,7 @@ export function OrderTracker({ order, token, onChange }: { order: Order; token: 
         <g transform="translate(6 60)"><foreignObject width="40" height="40"><div className="tg-pin"><PotIcon size={30} /></div></foreignObject></g>
         <g transform="translate(272 24)"><foreignObject width="42" height="42"><div className="tg-pin"><HouseIcon size={32} /></div></foreignObject></g>
         {!cancelled && (
-          <g transform={`translate(${pt.x} ${pt.y}) rotate(${Math.abs(pt.angle) > 80 ? 0 : pt.angle / 3})`} className={order.status === "OUT_FOR_DELIVERY" ? "tg-rider riding" : "tg-rider"}>
+          <g ref={riderRef} transform="translate(30 72)" className={order.status === "OUT_FOR_DELIVERY" ? "tg-rider riding" : "tg-rider"}>
             <foreignObject x="-22" y="-34" width="48" height="40"><div><Scooter size={44} /></div></foreignObject>
           </g>
         )}
