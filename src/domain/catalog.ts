@@ -53,7 +53,7 @@ export const MAX_LIMIT = 20;
 
 const tokens = (s: string): string[] => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
-type Internal = RestaurantResult & { _score: number; _dishQueryMatches: number };
+type Internal = { result: RestaurantResult; score: number; dishQueryMatches: number };
 
 function runSearch(input: SearchInput, queryMode: "all" | "any"): Internal[] {
   const { filters, profile, exclusions } = input;
@@ -110,17 +110,22 @@ function runSearch(input: SearchInput, queryMode: "all" | "any"): Internal[] {
 
     const preps = matching.map((d) => d.prepMinutes);
     out.push({
-      id: r.id, name: r.name, city: r.city, cuisine: r.cuisine, rating: r.rating,
-      is_open: r.isOpen, price_band: r.priceBand,
-      distance_km: km === null ? null : Math.round(km * 10) / 10,
-      eta_minutes: median(preps) + travel, fastest_eta_minutes: Math.min(...preps) + travel,
-      matching_dish_count: matching.length, hidden_unsafe_dish_count: hiddenUnsafe,
-      top_matches: top, _score: score, _dishQueryMatches: dishQueryMatches,
+      result: {
+        id: r.id, name: r.name, city: r.city, cuisine: r.cuisine, rating: r.rating,
+        is_open: r.isOpen, price_band: r.priceBand,
+        distance_km: km === null ? null : Math.round(km * 10) / 10,
+        eta_minutes: median(preps) + travel, fastest_eta_minutes: Math.min(...preps) + travel,
+        matching_dish_count: matching.length, hidden_unsafe_dish_count: hiddenUnsafe,
+        top_matches: top,
+      },
+      score,
+      dishQueryMatches,
     });
   }
 
   return out.sort(
-    (a, b) => b._score - a._score || b.rating - a.rating || a.fastest_eta_minutes - b.fastest_eta_minutes || a.id.localeCompare(b.id),
+    (a, b) => b.score - a.score || b.result.rating - a.result.rating ||
+      a.result.fastest_eta_minutes - b.result.fastest_eta_minutes || a.result.id.localeCompare(b.result.id),
   );
 }
 
@@ -153,11 +158,11 @@ export function searchRestaurants(input: SearchInput): SearchOutput {
   }
   if (all.length === 0) {
     notes = [`No restaurants matched these filters.`, ...explainEmpty(input)];
-  } else if (input.filters.query && all.every((r) => r._dishQueryMatches === 0)) {
+  } else if (input.filters.query && all.every((r) => r.dishQueryMatches === 0)) {
     notes.push(`No dish names match "${input.filters.query}"; these results match restaurant or cuisine text only. Do not treat top_matches as matching the requested dish; ask whether the user wants alternatives.`);
   }
   const limit = Math.min(MAX_LIMIT, Math.max(1, Math.floor(input.filters.limit ?? DEFAULT_LIMIT)));
   const offset = Math.max(0, Math.floor(input.filters.offset ?? 0));
-  const page = all.slice(offset, offset + limit).map(({ _score: _score, _dishQueryMatches: _dishQueryMatches, ...rest }) => rest);
+  const page = all.slice(offset, offset + limit).map(({ result }) => result);
   return { restaurants: page, total_matches: all.length, ...(notes.length ? { note: notes.join(" ") } : {}) };
 }
