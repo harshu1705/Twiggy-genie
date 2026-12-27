@@ -14,7 +14,7 @@ AI tools have assisted with project code, tests, and documentation. The reposito
 - The latest pushed CI run available during this review passed. The workflow includes lint, typecheck, tests, and a secret scan.
 - `npm run trace` reported 59 requirements: 55 with automated tests, 4 manual-only, and 0 uncovered. The manual-only rows still need a person to perform the listed checks.
 - The production smoke output supplied for this project reported all 16 checks passing. A fresh unauthenticated request during this review also returned HTTP 200 from the home page and `/api/health`.
-- The local `eval/results.md` report records 5 of 6 selected intents passing with zero constraint violations. One high-value confirmation case did not place the order after the additional confirmation step (`asks_again_above_2000`). This is a limited local sample, not a full model evaluation or a production evaluation.
+- An initial local six-intent sample passed 5/6, with `asks_again_above_2000` failing because the order was never placed. After a runtime fix, the targeted retest in `eval/results.md` passed 1/1 with zero constraint violations. The full configured evaluation and a production model evaluation have not been run.
 
 ## Before submitting
 

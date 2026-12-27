@@ -6,6 +6,7 @@
 
 import { mergeExclusions } from "@/domain/cartRules";
 import type { OrderResult, PreviewResult } from "@/services/orders";
+import { isAffirmative } from "./affirm";
 import { formatOrder, formatPreview, highValueAsk } from "./format";
 import { LlmError, type ChatMessage, type LlmProvider, type ToolCall, type ToolResultMsg, type ToolSpecForLlm } from "./llm";
 import type { McpLike, McpOutcome } from "./mcpClient";
@@ -83,6 +84,7 @@ export async function runTurn(args: {
   let previewShown = false;
   let previewAttempted = false;
   let cartChanged = false;
+  let placeOrderAttempted = false;
   let highValueAsked = false;
   let placed: OrderResult | null = null;
   let modelUnavailable = false;
@@ -108,6 +110,7 @@ export async function runTurn(args: {
 
   async function execute(call: ToolCall): Promise<{ outcome: McpOutcome; forModel: string }> {
     if (call.name === "preview_order") previewAttempted = true;
+    if (call.name === "place_order") placeOrderAttempted = true;
     const spec = specByName.get(call.name);
     if (!spec) return { outcome: { isError: true, data: { error: { code: "UNKNOWN_TOOL", message: `There is no tool named ${call.name}.` } } }, forModel: "" };
 
@@ -195,6 +198,15 @@ export async function runTurn(args: {
     const { outcome } = await execute(call);
     emit({ type: "tool_result", id: call.id, name: call.name, ok: !outcome.isError, summary: summarize(call.name, outcome) });
     if (!outcome.isError) modelText = "I've prepared a preview for you to review.";
+  }
+
+  if (!placeOrderAttempted && state.pending && isAffirmative(latest.text)) {
+    const call: ToolCall = { id: `app_place_${steps}`, name: "place_order", args: {} };
+    toolCallCount++;
+    const { outcome } = await execute(call);
+    emit({ type: "tool_result", id: call.id, name: call.name, ok: !outcome.isError, summary: summarize(call.name, outcome) });
+    if (placed) modelText = "Thanks for confirming. I've placed your order.";
+    else if (highValueAsked) modelText = "";
   }
 
   const parts = [modelText.trim()];

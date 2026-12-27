@@ -195,6 +195,30 @@ describe("Genie always previews successful cart changes [AGT-04]", () => {
   });
 });
 
+describe("Genie honors a clear confirmation even if the model omits the order tool [AGT-04, GRD-08]", () => {
+  it("still requires a second yes above ₹2000, then places on that explicit yes", async () => {
+    const mcp = fakeMcp({ unitPrice: 250 });
+    const t1 = await turn({
+      mcp, history: [{ role: "user", text: "order ten biryanis" }],
+      llm: scriptedLlm([calls(call("add_to_cart", { dish_id: "D1", quantity: 10 })), calls(call("preview_order", {})), say("Review the preview.")]),
+    });
+    const t2 = await turn({
+      mcp, state: t1.state, history: [{ role: "user", text: "order ten biryanis" }, { role: "assistant", text: t1.assistantText }, { role: "user", text: "yes" }],
+      llm: scriptedLlm([say("I will confirm that.")]),
+    });
+    expect(placeCalls(mcp)).toHaveLength(0);
+    expect(t2.state.highValueAskedTurn).toBe(t2.state.turn);
+    expect(t2.assistantText).toMatch(/second confirmation/i);
+
+    const t3 = await turn({
+      mcp, state: t2.state, history: [{ role: "user", text: "yes" }, { role: "assistant", text: t2.assistantText }, { role: "user", text: "yes" }],
+      llm: scriptedLlm([say("Confirmed.")]),
+    });
+    expect(placeCalls(mcp)).toEqual([{ name: "place_order", args: { confirmation_id: "cnf_1", high_value_confirmed: true } }]);
+    expect(t3.assistantText).toMatch(/Order placed/);
+  });
+});
+
 describe("Genie applies stated constraints in code [GRD-04, GRD-05]", () => {
   it("a limit the model forgets to pass is still enforced, and an over-limit preview is flagged", async () => {
     const mcp = fakeMcp({ unitPrice: 320 });
