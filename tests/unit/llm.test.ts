@@ -51,12 +51,20 @@ describe("Gemini request/response conversion", () => {
   });
   it("parses text, function calls and usage", () => {
     const r = parseGeminiResponse({
-      candidates: [{ content: { parts: [{ text: "Hi " }, { functionCall: { name: "view_cart", args: {} } }, { text: "there" }] } }],
+      candidates: [{ content: { parts: [{ text: "Hi " }, { functionCall: { name: "view_cart", args: {} }, thoughtSignature: "sig-1" }, { text: "there" }] } }],
       usageMetadata: { promptTokenCount: 12, candidatesTokenCount: 4 },
     });
     expect(r.text).toBe("Hi there");
-    expect(r.toolCalls).toEqual([{ id: "call_1", name: "view_cart", args: {} }]);
+    expect(r.toolCalls).toEqual([{ id: "call_1", name: "view_cart", args: {}, thoughtSignature: "sig-1" }]);
     expect(r.usage).toEqual({ inputTokens: 12, outputTokens: 4 });
+  });
+  it("preserves Gemini thought signatures when returning a tool call", () => {
+    const body = toGeminiBody({
+      system: "SYS",
+      messages: [{ role: "assistant", text: "", toolCalls: [{ id: "c1", name: "view_cart", args: {}, thoughtSignature: "sig-1" }] }],
+      tools,
+    });
+    expect(body.contents[0].parts).toEqual([{ functionCall: { name: "view_cart", args: {} }, thoughtSignature: "sig-1" }]);
   });
   it("a response with no candidates is an error, not silence", () => {
     expect(() => parseGeminiResponse({ promptFeedback: { blockReason: "SAFETY" } })).toThrow();

@@ -2,7 +2,7 @@
 // Talks to the language model with plain `fetch` (no SDK, so nothing to break between versions).
 // Gemini is primary, Groq (OpenAI-compatible) is the fallback when Gemini is rate-limited or down.
 
-export interface ToolCall { id: string; name: string; args: Record<string, unknown> }
+export interface ToolCall { id: string; name: string; args: Record<string, unknown>; thoughtSignature?: string }
 export interface ToolResultMsg { id: string; name: string; content: string }
 export type ChatMessage =
   | { role: "user"; text: string }
@@ -56,7 +56,12 @@ export function toGeminiBody(req: LlmRequest, temperature = 0) {
     if (m.role === "assistant") {
       const parts: unknown[] = [];
       if (m.text) parts.push({ text: m.text });
-      for (const c of m.toolCalls ?? []) parts.push({ functionCall: { name: c.name, args: c.args } });
+      for (const c of m.toolCalls ?? []) {
+        parts.push({
+          functionCall: { name: c.name, args: c.args },
+          ...(typeof c.thoughtSignature === "string" ? { thoughtSignature: c.thoughtSignature } : {}),
+        });
+      }
       return { role: "model", parts };
     }
     return { role: "user", parts: m.results.map((r) => ({ functionResponse: { name: r.name, response: { result: safeParse(r.content) } } })) };
@@ -83,7 +88,12 @@ export function parseGeminiResponse(json: unknown): LlmResponse {
   for (const part of cand.content?.parts ?? []) {
     if (typeof part.text === "string") text += part.text;
     const fc = part.functionCall as { name?: string; args?: Record<string, unknown> } | undefined;
-    if (fc?.name) toolCalls.push({ id: `call_${toolCalls.length + 1}`, name: fc.name, args: fc.args ?? {} });
+    if (fc?.name) toolCalls.push({
+      id: `call_${toolCalls.length + 1}`,
+      name: fc.name,
+      args: fc.args ?? {},
+      ...(typeof part.thoughtSignature === "string" ? { thoughtSignature: part.thoughtSignature } : {}),
+    });
   }
   return { text, toolCalls, usage: { inputTokens: j.usageMetadata?.promptTokenCount ?? 0, outputTokens: j.usageMetadata?.candidatesTokenCount ?? 0 } };
 }
@@ -183,6 +193,6 @@ export function withFallback(providers: LlmProvider[], opts: { retries?: number;
 export function createLlmFromEnv(env: { GEMINI_API_KEY?: string; GROQ_API_KEY?: string; GEMINI_MODEL?: string; GROQ_MODEL?: string }): LlmProvider {
   const list: LlmProvider[] = [];
   if (env.GEMINI_API_KEY) list.push(geminiProvider({ apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL || "gemini-2.5-flash" }));
-  if (env.GROQ_API_KEY) list.push(groqProvider({ apiKey: env.GROQ_API_KEY, model: env.GROQ_MODEL || "llama-3.3-70b-versatile" }));
+  if (env.GROQ_API_KEY) list.push(groqProvider({ apiKey: env.GROQ_API_KEY, model: env.GROQ_MODEL || "openai/gpt-oss-20b" }));
   return withFallback(list);
 }
