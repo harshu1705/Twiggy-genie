@@ -15,17 +15,23 @@ export function Login({ onSession }: { onSession: (s: Session) => void }) {
   const [diet, setDiet] = useState("veg");
   const [allergens, setAllergens] = useState<string[]>(["peanut"]);
   const [city, setCity] = useState("Bengaluru");
-  const [budget, setBudget] = useState(500);
+  const [budget, setBudget] = useState("500");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
   async function submit() {
+    const budgetAmount = Number(budget);
+    if (mode !== "login" && (!Number.isInteger(budgetAmount) || budgetAmount < 1 || budgetAmount > 100000)) {
+      setErr("Enter a whole-number budget between ₹1 and ₹100,000.");
+      return;
+    }
+
     setBusy(true); setErr("");
     try {
       const url = mode === "test" ? "/api/eval/token" : mode === "login" ? "/api/auth/login" : "/api/auth/signup";
-      const body = mode === "test" ? { diet, allergens, city, budget } : mode === "login" ? { email, password } : { email, password, diet, allergens, city, budget };
+      const body = mode === "test" ? { diet, allergens, city, budget: budgetAmount } : mode === "login" ? { email, password } : { email, password, diet, allergens, city, budget: budgetAmount };
       const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error?.message ?? "Something went wrong");
@@ -94,7 +100,7 @@ export function Login({ onSession }: { onSession: (s: Session) => void }) {
             </fieldset>
             <div className="tg-row">
               <label>City<select value={city} onChange={(e) => setCity(e.target.value)}>{CITIES.map((c) => <option key={c}>{c}</option>)}</select></label>
-              <label>Budget<span className="tg-rupee"><b>₹</b><input type="number" min={1} value={budget} onChange={(e) => setBudget(Number(e.target.value))} /></span></label>
+              <label>Budget<span className="tg-rupee"><b>₹</b><input type="number" min={1} max={100000} step={1} required value={budget} onChange={(e) => setBudget(e.target.value)} /></span></label>
             </div>
           </>
         )}
