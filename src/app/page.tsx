@@ -174,7 +174,10 @@ export default function Home() {
                       {(split ? split.before : m.text) && <div className="tg-bubble"><Rich text={split ? split.before : m.text} /></div>}
                       {m.preview && (
                         <ReceiptCard preview={m.preview} notes={m.notes ?? []} disabled={busy || m.id !== lastPreviewId}
-                          onYes={() => send("yes")} onChange={() => inputRef.current?.focus()} />
+                          onYes={() => send("yes")} onChange={() => {
+                            setNotice("Tell Genie what you'd like to change, for example: make it two or choose something milder.");
+                            inputRef.current?.focus();
+                          }} />
                       )}
                       {split && split.after && <div className="tg-bubble"><Rich text={split.after} /></div>}
                     </>
