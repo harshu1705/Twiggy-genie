@@ -141,7 +141,7 @@ For a tool call, use `method: "tools/call"` and `params: {"name":"search_restaur
 | M3 MCP server (8 tools, typed schemas, per-user auth, confirmation id enforced) | ✅ |
 | M4 Genie agent (multi-turn edits, one clarifying question, preview then yes) | ✅ |
 | M5 Guardrails in code (allergen, diet, > ₹2000 second confirm, injection) | ✅ |
-| M6 Evaluation harness | Implemented; the complete configured evaluation has not been run and recorded |
+| M6 Evaluation harness | Implemented; the local six-intent sample passed 5/6, with one high-value confirmation case flagged; the full configured evaluation remains to be run (see `eval/results.md`) |
 | G1 Streaming + tool-call trace | ✅ (tool trace streams live; reply text arrives in chunks after each model step) |
 | G3 Live order tracking pushed to chat | ✅ SSE |
 | Bonus: Hinglish | ✅ extraction + replies + eval phrases |

@@ -14,8 +14,8 @@ AI tools have assisted with project code, tests, and documentation. The reposito
 - The latest pushed CI run available during this review passed. The workflow includes lint, typecheck, tests, and a secret scan.
 - `npm run trace` reported 59 requirements: 55 with automated tests, 4 manual-only, and 0 uncovered. The manual-only rows still need a person to perform the listed checks.
 - The production smoke output supplied for this project reported all 16 checks passing. A fresh unauthenticated request during this review also returned HTTP 200 from the home page and `/api/health`.
-- The current worktree contains a local report for 1 of 1 selected intent, with zero constraint violations. It is not included in this documentation/Postman change; it is a one-intent sample, not a full model evaluation or a production evaluation.
+- The local `eval/results.md` report records 5 of 6 selected intents passing with zero constraint violations. One high-value confirmation case did not place the order after the additional confirmation step (`asks_again_above_2000`). This is a limited local sample, not a full model evaluation or a production evaluation.
 
 ## Before submitting
 
-Only the project owner can truthfully confirm who built the project, whether they can explain the implementation, and whether they personally performed the required manual checks. Review the code and architecture, run the remaining manual checks in `docs/VERIFY.md`, and complete any author-only form attestation only if it is true. Do not describe the one-intent sample as a full evaluation.
+Only the project owner can truthfully confirm who built the project, whether they can explain the implementation, and whether they personally performed the required manual checks. Review the code and architecture, investigate the flagged evaluation case, run the remaining manual checks in `docs/VERIFY.md`, and complete any author-only form attestation only if it is true. Do not describe this limited sample as a full evaluation.

@@ -205,7 +205,7 @@
   "profile": {
    "diet": "nonveg",
    "allergens": [],
-   "city": "Delhi"
+   "city": "Chennai"
   },
   "text": "chicken biryani for two",
   "expect": {
