@@ -88,10 +88,16 @@ describe("searchRestaurants text query", () => {
     expect(ids(base({ query: "paneer" }))).toEqual(["R2"]);
     expect(ids(base({ query: "tandoor nights" }))).toEqual(["R2"]);
   });
+  it("ranks dishes that share the requested cuisine ahead of unrelated dishes", () => {
+    const dishes = [...DISHES, dish({ id: "D9", restaurantId: "R1", name: "Chocolate Cake", rating: 5 })];
+    const out = searchRestaurants(base({ cuisine: "Biryani" }, { dishes }));
+    expect(out.restaurants[0].top_matches[0].name).toBe("Chicken Biryani");
+  });
   it("falls back to closest matches with a note when nothing matches exactly", () => {
     const out = searchRestaurants(base({ query: "Spice House 7" }));
     expect(out.restaurants.map((r) => r.id)).toEqual(["R1"]);
     expect(out.note).toMatch(/closest matches/);
+    expect(out.note).toMatch(/No dish names match/);
   });
   it("ranks better text matches first, before rating", () => {
     const out = searchRestaurants(base({ query: "paneer tikka" }));

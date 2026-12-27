@@ -53,7 +53,7 @@ export const MAX_LIMIT = 20;
 
 const tokens = (s: string): string[] => s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
 
-type Internal = RestaurantResult & { _score: number };
+type Internal = RestaurantResult & { _score: number; _dishQueryMatches: number };
 
 function runSearch(input: SearchInput, queryMode: "all" | "any"): Internal[] {
   const { filters, profile, exclusions } = input;
@@ -97,7 +97,9 @@ function runSearch(input: SearchInput, queryMode: "all" | "any"): Internal[] {
       if (queryMode === "all" ? hits < qTokens.length : hits === 0) continue;
     }
 
-    const dishScore = (d: DishRecord) => tokens(d.name).filter((t) => qTokens.includes(t)).length;
+    const dishTokens = qTokens.length > 0 ? qTokens : tokens(filters.cuisine ?? "");
+    const dishScore = (d: DishRecord) => tokens(d.name).filter((t) => dishTokens.includes(t)).length;
+    const dishQueryMatches = qTokens.length ? matching.filter((d) => dishScore(d) > 0).length : 0;
     const top = [...matching]
       .sort((a, b) => dishScore(b) - dishScore(a) || b.rating - a.rating || a.price - b.price || a.id.localeCompare(b.id))
       .slice(0, 3)
@@ -113,7 +115,7 @@ function runSearch(input: SearchInput, queryMode: "all" | "any"): Internal[] {
       distance_km: km === null ? null : Math.round(km * 10) / 10,
       eta_minutes: median(preps) + travel, fastest_eta_minutes: Math.min(...preps) + travel,
       matching_dish_count: matching.length, hidden_unsafe_dish_count: hiddenUnsafe,
-      top_matches: top, _score: score,
+      top_matches: top, _score: score, _dishQueryMatches: dishQueryMatches,
     });
   }
 
@@ -151,9 +153,11 @@ export function searchRestaurants(input: SearchInput): SearchOutput {
   }
   if (all.length === 0) {
     notes = [`No restaurants matched these filters.`, ...explainEmpty(input)];
+  } else if (input.filters.query && all.every((r) => r._dishQueryMatches === 0)) {
+    notes.push(`No dish names match "${input.filters.query}"; these results match restaurant or cuisine text only. Do not treat top_matches as matching the requested dish; ask whether the user wants alternatives.`);
   }
   const limit = Math.min(MAX_LIMIT, Math.max(1, Math.floor(input.filters.limit ?? DEFAULT_LIMIT)));
   const offset = Math.max(0, Math.floor(input.filters.offset ?? 0));
-  const page = all.slice(offset, offset + limit).map(({ _score: _ignored, ...rest }) => rest);
+  const page = all.slice(offset, offset + limit).map(({ _score: _score, _dishQueryMatches: _dishQueryMatches, ...rest }) => rest);
   return { restaurants: page, total_matches: all.length, ...(notes.length ? { note: notes.join(" ") } : {}) };
 }
