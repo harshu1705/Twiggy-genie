@@ -1,0 +1,811 @@
+{
+  "info": {
+    "_postman_id": "74cb4f50-535a-4737-a8c0-7da19de8d1d0",
+    "name": "Twiggy Genie - MCP Smoke Test",
+    "description": "Sequential smoke checks for the Twiggy Genie REST health/token setup and stateless MCP protocol/tool workflow. Creates isolated eval users and a simulated order. Use a test database if you do not want smoke-test records in production.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "01 - Health and test token",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Health endpoint returns ok', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().ok).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create eval user token",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"diet\": \"veg\",\n  \"allergens\": [\"peanut\"],\n  \"city\": \"Bengaluru\",\n  \"budget\": 500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/eval/token"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creates a test user and saves its bearer token', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.token).to.be.a('string');",
+                  "  pm.expect(body.token.length).to.be.greaterThan(0);",
+                  "  pm.collectionVariables.set('token', body.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - MCP protocol and ordering workflow",
+      "item": [
+        {
+          "name": "Initialize without token is rejected",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"postman-smoke\",\"version\":\"1.0\"}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MCP requires bearer authorization', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Initialize MCP",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"postman-smoke\",\"version\":\"1.0\"}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('MCP initializes with the expected server and protocol', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json().result;",
+                  "  pm.expect(result.serverInfo.name).to.eql('twiggy-genie');",
+                  "  pm.expect(result.protocolVersion).to.eql('2025-06-18');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List exactly the eight tools",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/list\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('tools/list returns the required eight names', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const names = pm.response.json().result.tools.map(function (tool) { return tool.name; }).sort();",
+                  "  const expected = ['add_to_cart', 'cancel_order', 'get_menu', 'place_order', 'preview_order', 'search_restaurants', 'track_order', 'view_cart'].sort();",
+                  "  pm.expect(names).to.eql(expected);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search safe vegetarian dishes",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"tools/call\",\"params\":{\"name\":\"search_restaurants\",\"arguments\":{\"veg_only\":true,\"max_price\":500,\"limit\":5}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Search returns a safe dish for the test profile', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json().result;",
+                  "  pm.expect(result.isError).to.not.eql(true);",
+                  "  const restaurants = result.structuredContent.restaurants;",
+                  "  pm.expect(restaurants).to.be.an('array').that.is.not.empty;",
+                  "  const restaurant = restaurants[0];",
+                  "  pm.expect(restaurant.top_matches).to.be.an('array').that.is.not.empty;",
+                  "  pm.collectionVariables.set('restaurantId', restaurant.id);",
+                  "  pm.collectionVariables.set('safeDishId', restaurant.top_matches[0].dish_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get menu and inspect safety flags",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"get_menu\",\"arguments\":{\"restaurant_id\":\"{{restaurantId}}\"}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Menu marks each dish with a safety decision', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json().result;",
+                  "  pm.expect(result.isError).to.not.eql(true);",
+                  "  const dishes = result.structuredContent.dishes;",
+                  "  pm.expect(dishes).to.be.an('array').that.is.not.empty;",
+                  "  pm.expect(dishes.every(function (dish) { return typeof dish.safe_for_you === 'boolean'; })).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add the safe dish",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"tools/call\",\"params\":{\"name\":\"add_to_cart\",\"arguments\":{\"dish_id\":\"{{safeDishId}}\",\"quantity\":1}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Safe dish is added to the cart', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json().result;",
+                  "  pm.expect(result.isError).to.not.eql(true);",
+                  "  pm.expect(result.structuredContent.items).to.have.lengthOf(1);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject a made-up confirmation ID",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"place_order\",\"arguments\":{\"confirmation_id\":\"cnf_postman_fake_id\"}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('A made-up confirmation ID is refused', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json().result;",
+                  "  pm.expect(result.isError).to.eql(true);",
+                  "  const errorBody = JSON.parse(result.content[0].text);",
+                  "  pm.expect(errorBody.error.code).to.eql('CONFIRMATION_INVALID');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Preview the order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/call\",\"params\":{\"name\":\"preview_order\",\"arguments\":{}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Preview returns a fresh confirmation ID', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json().result;",
+                  "  pm.expect(result.isError).to.not.eql(true);",
+                  "  const preview = result.structuredContent;",
+                  "  pm.expect(preview.confirmation_id).to.match(/^cnf_/);",
+                  "  pm.collectionVariables.set('confirmationId', preview.confirmation_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create a second test user",
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/eval/token"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Creates a second isolated test user', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.token).to.be.a('string');",
+                  "  pm.expect(body.token.length).to.be.greaterThan(0);",
+                  "  pm.collectionVariables.set('otherToken', body.token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Another user cannot use the confirmation",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"place_order\",\"arguments\":{\"confirmation_id\":\"{{confirmationId}}\"}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Confirmation IDs are bound to their user', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json().result;",
+                  "  pm.expect(result.isError).to.eql(true);",
+                  "  const errorBody = JSON.parse(result.content[0].text);",
+                  "  pm.expect(errorBody.error.code).to.eql('CONFIRMATION_INVALID');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Place order with the real confirmation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":10,\"method\":\"tools/call\",\"params\":{\"name\":\"place_order\",\"arguments\":{\"confirmation_id\":\"{{confirmationId}}\"}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Valid confirmation places the simulated order', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json().result;",
+                  "  pm.expect(result.isError).to.not.eql(true);",
+                  "  const order = result.structuredContent;",
+                  "  pm.expect(order.status).to.eql('PLACED');",
+                  "  pm.expect(order.order_id).to.be.a('string');",
+                  "  pm.collectionVariables.set('orderId', order.order_id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject replaying the confirmation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":11,\"method\":\"tools/call\",\"params\":{\"name\":\"place_order\",\"arguments\":{\"confirmation_id\":\"{{confirmationId}}\"}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Confirmation ID cannot be replayed', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json().result;",
+                  "  pm.expect(result.isError).to.eql(true);",
+                  "  const errorBody = JSON.parse(result.content[0].text);",
+                  "  pm.expect(errorBody.error.code).to.eql('CONFIRMATION_ALREADY_USED');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Track the order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"tools/call\",\"params\":{\"name\":\"track_order\",\"arguments\":{\"order_id\":\"{{orderId}}\"}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('The owner can track the order', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json().result;",
+                  "  pm.expect(result.isError).to.not.eql(true);",
+                  "  pm.expect(result.structuredContent.order_id).to.eql(pm.collectionVariables.get('orderId'));",
+                  "  pm.expect(['PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY', 'DELIVERED', 'CANCELLED']).to.include(result.structuredContent.status);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Another user cannot track the order",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{otherToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"tools/call\",\"params\":{\"name\":\"track_order\",\"arguments\":{\"order_id\":\"{{orderId}}\"}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Another user cannot see this order', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json().result;",
+                  "  pm.expect(result.isError).to.eql(true);",
+                  "  const errorBody = JSON.parse(result.content[0].text);",
+                  "  pm.expect(errorBody.error.code).to.eql('NOT_FOUND');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel when lifecycle allows and clear test tokens",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"jsonrpc\":\"2.0\",\"id\":14,\"method\":\"tools/call\",\"params\":{\"name\":\"cancel_order\",\"arguments\":{\"order_id\":\"{{orderId}}\"}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/mcp"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Cancellation follows the order lifecycle', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const result = pm.response.json().result;",
+                  "  if (result.isError) {",
+                  "    const errorBody = JSON.parse(result.content[0].text);",
+                  "    pm.expect(errorBody.error.code).to.eql('CANCEL_NOT_ALLOWED');",
+                  "  } else {",
+                  "    pm.expect(result.structuredContent.status).to.eql('CANCELLED');",
+                  "  }",
+                  "});",
+                  "pm.collectionVariables.unset('token');",
+                  "pm.collectionVariables.unset('otherToken');",
+                  "pm.collectionVariables.unset('confirmationId');",
+                  "pm.collectionVariables.unset('orderId');",
+                  "pm.collectionVariables.unset('safeDishId');",
+                  "pm.collectionVariables.unset('restaurantId');"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "https://twiggy-genie-silk-five.vercel.app",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "otherToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "safeDishId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "restaurantId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "confirmationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

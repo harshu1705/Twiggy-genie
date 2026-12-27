@@ -113,7 +113,26 @@ The root URL opens the **Make it yours** page for a new browser session. Existin
 
 REST mirrors the same implementations: `/api/restaurants`, `/api/restaurants/:id/menu`, `/api/cart`, `/api/orders/preview`, `/api/orders`, `/api/orders/:id`, `/api/orders/:id/cancel`, `/api/orders/:id/events` (SSE), `/api/auth/*`, `/api/me`, `/api/eval/token`, `/api/health`.
 
-## Implemented capabilities
+### Test MCP with Postman
+
+Import [`postman/Twiggy-Genie-MCP-Smoke.postman_collection.json`](postman/Twiggy-Genie-MCP-Smoke.postman_collection.json) into Postman. The collection defaults to the live app; to test locally, change its `baseUrl` variable to `http://localhost:3000`.
+
+1. Select the collection and open **Run**. Run the requests in order; the first folder checks health and creates a test-user token.
+2. The MCP folder checks that missing authorization is rejected, initializes the stateless MCP endpoint, checks the exact eight tools, and runs a safe search-to-order workflow.
+3. Check the **Test Results** tab. The collection saves the test token and the dish, confirmation and order IDs as it goes. Its final request clears the saved tokens.
+4. If you stop the run early, clear the `token` and `otherToken` collection variables yourself. Never commit or share a populated collection export.
+
+The workflow creates isolated eval users and a simulated order. Use it against your local/test database if you do not want test records in the deployed database. For a live production check, the repository's `npm.cmd run smoke -- --base-url https://twiggy-genie-silk-five.vercel.app` script covers the same core MCP lifecycle.
+
+To try a single MCP request manually, create a token with `POST {{baseUrl}}/api/eval/token`, then send `POST {{baseUrl}}/mcp` with `Authorization: Bearer <token>`, `Content-Type: application/json`, and this raw JSON body:
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/list"}
+```
+
+For a tool call, use `method: "tools/call"` and `params: {"name":"search_restaurants","arguments":{"veg_only":true,"limit":5}}`. The server is stateless: each request is a separate POST; no MCP session ID is needed.
+
+## Feature status
 
 | Requirement | Status |
 |---|---|
@@ -122,11 +141,14 @@ REST mirrors the same implementations: `/api/restaurants`, `/api/restaurants/:id
 | M3 MCP server (8 tools, typed schemas, per-user auth, confirmation id enforced) | ✅ |
 | M4 Genie agent (multi-turn edits, one clarifying question, preview then yes) | ✅ |
 | M5 Guardrails in code (allergen, diet, > ₹2000 second confirm, injection) | ✅ |
+| M6 Evaluation harness | Implemented; the complete configured evaluation has not been run and recorded |
 | G1 Streaming + tool-call trace | ✅ (tool trace streams live; reply text arrives in chunks after each model step) |
 | G3 Live order tracking pushed to chat | ✅ SSE |
 | Bonus: Hinglish | ✅ extraction + replies + eval phrases |
 | Bonus: Voice in and out | ✅ browser speech (Chrome) |
 | Bonus: Time-of-day suggestions | ✅ meal-aware prompt + suggestion chip |
+
+AI assistance and the verification evidence are documented in [docs/AI_USAGE_LOG.md](docs/AI_USAGE_LOG.md). Review it and personally confirm the author-only understanding/attestation items before submitting the form.
 
 ## The interface
 

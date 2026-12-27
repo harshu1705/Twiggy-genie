@@ -1,25 +1,21 @@
-# AI usage log
+# AI assistance and verification
 
-Rule from the brief: *you must understand every line you ship.* This log is honest about who did what.
-**Fill in the last column yourself** after you have read and can explain each part.
+AI tools have assisted with project code, tests, and documentation. The repository's earlier log attributed broad drafting assistance to Claude; subsequent maintenance and documentation work has also used GitHub Copilot. This is a project-level disclosure, not a line-by-line authorship record or proof that a person has reviewed every suggestion.
 
-| Area | AI assistance (Claude, Anthropic) | Verification done | I can explain it (tick when true) |
-|---|---|---|---|
-| Requirements (BRS) and design (TDD) | Drafted from the brief and from inspecting the dataset | Checked against the brief line by line | ☐ |
-| Pure domain rules: allergens, diet matrix, safety, ETA, lifecycle, cart, confirmation, sanitizer | Drafted code + tests | Unit tests; deliberate-bug (mutation) checks; exhaustive oracle test on all 3,000 dishes | ☐ |
-| Database schema, seed, auth, tokens | Drafted | Unit tests for the pure parts; integration tests on PGlite | ☐ |
-| Commerce services, orders, transactions | Drafted | Integration tests (race, expiry, replay, isolation) | ☐ |
-| MCP protocol + tools | Drafted a hand-written Streamable HTTP server | Protocol tests; checked in MCP Inspector (author) | ☐ |
-| Genie agent: gate, extraction, runtime, LLM adapters | Drafted | Scripted-conversation tests incl. a compromised model | ☐ |
-| Web UI (design system, components, animations) | Drafted | Type-checked; manual testing in browser (author) | ☐ |
-| Verification guide + requirement traceability | Drafted | `npm run trace` run; manual checks done by author | ☐ |
-| Eval harness | Drafted | Scoring unit tests; run against live app (author) | ☐ |
-| Docs | Drafted | Read through (author) | ☐ |
+| Area | How AI assistance was used | Evidence available in the repository |
+|---|---|---|
+| Requirements, design, and architecture | Drafting and refinement are attributed to AI assistance in the earlier project log. | `docs/` requirements/design material and `ARCHITECTURE.md`; the project owner should confirm the design matches the brief. |
+| Domain rules, data, services, and MCP | The earlier log records AI-assisted drafting of implementation and tests. | Unit/integration tests, MCP protocol tests, and the requirement traceability script. |
+| Genie agent and web UI | The earlier log records AI-assisted drafting and iteration. | Agent/runtime tests and the application source. A passing test suite does not establish personal understanding. |
+| Recent maintenance and submission materials | GitHub Copilot assisted with code maintenance, README updates, this disclosure, and the Postman collection. | Current changes are checked against the source contracts and are being validated before commit. |
 
-## What I changed or decided myself
-- _(write here: e.g. choices of stack, the assumptions I accepted or changed, bugs I found and fixed, prompts I tuned after eval failures)_
+## Verification recorded
 
-## Eval failures and fixes (also useful for the walkthrough)
-| Intent | What failed | Root cause | What I changed |
-|---|---|---|---|
-| _(fill in from eval/results.md)_ | | | |
+- The latest pushed CI run available during this review passed. The workflow includes lint, typecheck, tests, and a secret scan.
+- `npm run trace` reported 59 requirements: 55 with automated tests, 4 manual-only, and 0 uncovered. The manual-only rows still need a person to perform the listed checks.
+- The production smoke output supplied for this project reported all 16 checks passing. A fresh unauthenticated request during this review also returned HTTP 200 from the home page and `/api/health`.
+- The current worktree contains a local report for 1 of 1 selected intent, with zero constraint violations. It is not included in this documentation/Postman change; it is a one-intent sample, not a full model evaluation or a production evaluation.
+
+## Before submitting
+
+Only the project owner can truthfully confirm who built the project, whether they can explain the implementation, and whether they personally performed the required manual checks. Review the code and architecture, run the remaining manual checks in `docs/VERIFY.md`, and complete any author-only form attestation only if it is true. Do not describe the one-intent sample as a full evaluation.
