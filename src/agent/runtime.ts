@@ -62,6 +62,12 @@ function cartText(o: McpOutcome): string {
   return `${d.restaurant.name}: ${d.items.map((i) => `${i.quantity} × ${i.name} [${i.dish_id}]`).join(", ")} (₹${d.subtotal})`;
 }
 
+function clarifyIfEmptyCart(message: string): string | null {
+  if (/\b(?:something|anything) (?:nice|good|tasty)\b/i.test(message)) return "What kind of food are you in the mood for?";
+  if (/\bmake it (?:two|2)\b/i.test(message)) return "What would you like me to make two of?";
+  return null;
+}
+
 export async function runTurn(args: {
   llm: LlmProvider; mcp: McpLike; history: HistoryMessage[]; state: AgentState; user: PromptUser;
   emit: (e: AgentEvent) => void; maxSteps?: number;
@@ -75,20 +81,33 @@ export async function runTurn(args: {
   let toolCallCount = 0;
   let steps = 0;
   let previewShown = false;
+  let previewAttempted = false;
+  let cartChanged = false;
   let highValueAsked = false;
   let placed: OrderResult | null = null;
+  let modelUnavailable = false;
+
+  const initialCartText = cartText(await mcp.callTool("view_cart", {}));
+  const clarification = initialCartText === "empty" ? clarifyIfEmptyCart(latest.text) : null;
+  if (clarification) {
+    emit({ type: "text", delta: clarification });
+    emit({ type: "state", state });
+    emit({ type: "done", usage });
+    return { assistantText: clarification, state, usage, toolCalls: 0, steps: 0 };
+  }
 
   const specs = await mcp.listTools();
   const specByName = new Map(specs.map((s) => [s.name, s]));
   const modelTools: ToolSpecForLlm[] = specs.map((s) => (s.name === "place_order" ? { name: s.name, ...PLACE_ORDER_FOR_MODEL } : s));
 
   const system = buildSystemPrompt({
-    user: args.user, cartText: cartText(await mcp.callTool("view_cart", {})),
+    user: args.user, cartText: initialCartText,
     constraints: state.constraints, pendingPreview: state.pending !== null,
   });
   const messages: ChatMessage[] = args.history.map((m) => (m.role === "user" ? { role: "user", text: m.text } : { role: "assistant", text: m.text }));
 
   async function execute(call: ToolCall): Promise<{ outcome: McpOutcome; forModel: string }> {
+    if (call.name === "preview_order") previewAttempted = true;
     const spec = specByName.get(call.name);
     if (!spec) return { outcome: { isError: true, data: { error: { code: "UNKNOWN_TOOL", message: `There is no tool named ${call.name}.` } } }, forModel: "" };
 
@@ -136,6 +155,7 @@ export async function runTurn(args: {
       state = afterTool(state, call.name, outcome);
       if (call.name === "add_to_cart") previewShown = false;
     }
+    if (!outcome.isError && call.name === "add_to_cart") cartChanged = true;
     if (!outcome.isError && ["add_to_cart", "place_order", "cancel_order"].includes(call.name)) emit({ type: "cart" });
     if (placed && call.name === "place_order" && !outcome.isError) emit({ type: "order", order: placed });
     return { outcome, forModel: forModel.length > MAX_TOOL_CONTENT ? forModel.slice(0, MAX_TOOL_CONTENT) + '..."truncated"' : forModel };
@@ -163,9 +183,18 @@ export async function runTurn(args: {
     }
     if (!modelText && steps >= limit) modelText = "I got a bit tangled up on that one. Could you say it again in a simpler way?";
   } catch (e) {
+    modelUnavailable = true;
     const detail = e instanceof LlmError ? e.message : e instanceof Error ? e.message : String(e);
     emit({ type: "error", message: `The assistant model is unavailable (${detail.slice(0, 120)}).` });
     modelText = "I'm having trouble reaching my language model right now. Nothing was changed on your order. Please try again in a moment.";
+  }
+
+  if (cartChanged && !previewAttempted && !placed && !modelUnavailable) {
+    const call: ToolCall = { id: `app_preview_${steps}`, name: "preview_order", args: {} };
+    toolCallCount++;
+    const { outcome } = await execute(call);
+    emit({ type: "tool_result", id: call.id, name: call.name, ok: !outcome.isError, summary: summarize(call.name, outcome) });
+    if (!outcome.isError) modelText = "I've prepared a preview for you to review.";
   }
 
   const parts = [modelText.trim()];

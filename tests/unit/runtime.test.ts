@@ -123,16 +123,40 @@ describe("Genie cannot be tricked into ordering [AGT-04, GRD-06]", () => {
     }
   });
 
-  it("changing the cart after the preview ('make it two') invalidates it: a later 'yes' needs a fresh preview [AGT-02]", async () => {
+  it("changing the cart replaces the old preview with a fresh preview that needs a later 'yes' [AGT-02]", async () => {
     const mcp = fakeMcp();
     const t1 = await turn({ mcp, history: [{ role: "user", text: "biryani" }], llm: scriptedLlm([calls(call("add_to_cart", { dish_id: "D1" })), calls(call("preview_order", {})), say("ok")]) });
     const t2 = await turn({
       mcp, state: t1.state, history: [{ role: "user", text: "biryani" }, { role: "assistant", text: "..." }, { role: "user", text: "make it two" }],
       llm: scriptedLlm([calls(call("add_to_cart", { dish_id: "D1", quantity: 2, mode: "set" })), say("Updated to 2.")]),
     });
-    expect(t2.state.pending).toBe(null);
-    await turn({ mcp, state: t2.state, history: [{ role: "user", text: "make it two" }, { role: "assistant", text: "Updated" }, { role: "user", text: "yes" }], llm: scriptedLlm([calls(call("place_order", {})), say("hm")]) });
+    expect(t2.state.pending?.confirmationId).toBe("cnf_2");
+    expect(t2.state.pending?.confirmationId).not.toBe(t1.state.pending?.confirmationId);
+    expect(t2.state.pending?.shownTurn).toBe(t2.state.turn);
     expect(placeCalls(mcp).length).toBe(0);
+
+    await turn({
+      mcp, state: t2.state,
+      history: [{ role: "user", text: "make it two" }, { role: "assistant", text: t2.assistantText }, { role: "user", text: "yes" }],
+      llm: scriptedLlm([calls(call("place_order", {})), say("Enjoy!")]),
+    });
+    expect(placeCalls(mcp)).toEqual([{ name: "place_order", args: { confirmation_id: "cnf_2", high_value_confirmed: false } }]);
+  });
+});
+
+describe("Genie clarifies before acting on an empty cart [AGT-03]", () => {
+  it.each([
+    ["something nice", "What kind of food are you in the mood for?"],
+    ["make it two", "What would you like me to make two of?"],
+  ])("%s asks one question and makes no cart changes", async (text, expected) => {
+    const mcp = fakeMcp();
+    const llm = scriptedLlm([say("This should not be called.")]);
+    const t = await turn({ mcp, history: [{ role: "user", text }], llm });
+    expect(t.assistantText).toBe(expected);
+    expect(t.assistantText.match(/\?/g)).toHaveLength(1);
+    expect(llm.requests).toHaveLength(0);
+    expect(mcp.calls.filter((c) => c.name !== "view_cart")).toHaveLength(0);
+    expect(t.events.some((e) => e.type === "cart" || e.type === "preview")).toBe(false);
   });
 });
 
@@ -154,6 +178,20 @@ describe("Genie: orders above ₹2000 need a second yes [AGT-06, GRD-08]", () =>
     const t3 = await turn({ mcp, state: t2.state, history: h3, llm: scriptedLlm([calls(call("place_order", {})), say("Done")]) });
     expect(placeCalls(mcp)).toEqual([{ name: "place_order", args: { confirmation_id: "cnf_1", high_value_confirmed: true } }]);
     expect(t3.assistantText).toMatch(/Order placed/);
+  });
+});
+
+describe("Genie always previews successful cart changes [AGT-04]", () => {
+  it("adds a preview if the model stops after adding a dish", async () => {
+    const mcp = fakeMcp();
+    const t = await turn({
+      mcp, history: [{ role: "user", text: "chicken biryani for two" }],
+      llm: scriptedLlm([calls(call("add_to_cart", { dish_id: "D1", quantity: 2 })), say("Added.")]),
+    });
+    expect(mcp.calls.some((c) => c.name === "preview_order")).toBe(true);
+    expect(t.events.some((e) => e.type === "preview")).toBe(true);
+    expect(t.state.pending).not.toBe(null);
+    expect(placeCalls(mcp)).toHaveLength(0);
   });
 });
 

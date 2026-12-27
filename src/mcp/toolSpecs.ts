@@ -133,7 +133,7 @@ export const toolSpecs = [
   spec({
     name: "add_to_cart", title: "Add or change a cart item",
     description:
-      "Add a dish to the user's cart (one restaurant per cart). mode='add' (default) adds to the current quantity; mode='set' sets the exact quantity, and quantity 0 removes the dish. " +
+      "Add a dish to the user's cart (one restaurant per cart). Respect the quantity the user requested; never lower it to fit the budget. mode='add' (default) adds to the current quantity; mode='set' sets the exact quantity, and quantity 0 removes the dish. " +
       "Refuses dishes that conflict with the user's diet or allergens, closed restaurants, and quantities outside 1-50. " +
       "If the cart holds another restaurant you get CART_RESTAURANT_MISMATCH: ask the user, and only if they agree retry with replace_cart=true. " +
       "Changing the cart invalidates any earlier preview.",
