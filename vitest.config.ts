@@ -9,6 +9,7 @@ export default defineConfig({
     environment: "node",
     include: ["tests/**/*.test.ts"],
     testTimeout: 20_000,
+    hookTimeout: 30_000,
     coverage: {
       provider: "v8",
       include: ["src/domain/**", "src/services/**"],
