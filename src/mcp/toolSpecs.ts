@@ -99,8 +99,9 @@ export const toolSpecs = [
     name: "search_restaurants", title: "Search restaurants",
     description:
       "Find restaurants that have at least one dish matching ALL filters. Results are already filtered to dishes that are safe for the user's diet and allergens. " +
-      "Each result lists top_matches with dish ids you can pass to add_to_cart. Estimated delivery time is dish prep time + travel time. " +
-      "If nothing matches, 'note' says which filter to relax. " + UNTRUSTED,
+      "Use query for a dish or restaurant name; use cuisine only for a cuisine the user asked for. Each result lists top_matches with dish ids you can pass to add_to_cart. Estimated delivery time is dish prep time + travel time. " +
+      "If a top_match fits, use its dish_id directly; call get_menu only when the user asks for the full menu or no top_match fits. " +
+      "If nothing matches, 'note' says which filter to relax; explain it instead of repeatedly searching with looser filters. " + UNTRUSTED,
     schema: z.object({
       city: optStr, cuisine: optStr, veg_only: boolish, max_price: numish, min_rating: numish, max_eta_minutes: numish,
       min_spice: numish, max_spice: numish, query: optStr, open_only: boolish, exclude_allergens: stringList,
