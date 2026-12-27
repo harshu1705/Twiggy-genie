@@ -150,6 +150,14 @@ For a tool call, use `method: "tools/call"` and `params: {"name":"search_restaur
 
 AI assistance and the verification evidence are documented in [docs/AI_USAGE_LOG.md](docs/AI_USAGE_LOG.md). Review it and personally confirm the author-only understanding/attestation items before submitting the form.
 
+### Evaluation snapshot
+
+| Run | Model / target | Success | Constraint violations | Avg. tool calls | p50 / p95 latency |
+|---|---|---:|---:|---:|---:|
+| Targeted high-value confirmation retest (intent 5) | Gemini 2.5 Flash / local app | 1/1 | 0 | 5 | 94.4s / 94.4s |
+
+This is a targeted retest after the confirmation-flow fix, not the full configured evaluation or a production model test. See [eval/results.md](eval/results.md) for the run details.
+
 ## The interface
 
 A "kitchen pass" design, not a template: paper-and-ink styling, the Indian veg / non-veg / egg dietary marks, every tool call shown as a stamped **kitchen ticket**, the order preview as a till **receipt** with one-tap answers, a running **tab** (cart) that remembers your stated limits as stickers, and a live **order tracker** where a scooter rides a route as the status advances (confetti when the order is placed). Animations respect the system "reduce motion" setting; on phones the cart becomes a slide-up drawer.
