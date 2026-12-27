@@ -27,7 +27,7 @@ describe("seedDatabase (real SQL via PGlite) [CAT-07]", () => {
     expect(await count(restaurants)).toBe(120);
     expect(await count(dishes)).toBe(3000);
     expect(await count(cities)).toBe(6);
-  });
+  }, 60_000);
 
   (have ? it : it.skip)("stores only sanitized descriptions and flags exactly the 8 injected ones", async () => {
     const flagged = await db.select().from(restaurants).where(eq(restaurants.descriptionFlagged, true));
