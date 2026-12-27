@@ -14,7 +14,7 @@ cd C:\dev\twiggy-genie
 Set-ExecutionPolicy -Scope Process Bypass      # only if PowerShell blocks setup.ps1
 .\setup.ps1
 # edit .env.local: DATABASE_URL, GEMINI_API_KEY, GROQ_API_KEY (optional), TOKEN_PEPPER
-npm run db:generate ; npm run db:migrate ; npm run seed
+npm run db:migrate ; npm run seed
 ```
 Expected from `npm run seed`: `Dataset OK: {"restaurantCount":120,"dishCount":3000,"flaggedRestaurantIds":[8 ids],"closedRestaurantIds":[9 ids]}` then `Seeded.`
 
@@ -121,6 +121,7 @@ In the Inspector: Transport **Streamable HTTP**, URL `http://localhost:3000/mcp`
 | MCP-06 ✅👁 | Check tool annotations in the Inspector | search/menu/view/track are read-only; place/cancel destructive | ☐ |
 | MCP-07 ✅ | Call tools after restarting `npm run dev` | still works with the same token (no session to lose) | ☐ |
 | (extra) 👁 | Claude Desktop / Cursor with the `mcp-remote` snippet from the README | the 8 tools appear; ask "find a veg biryani under 300" | ☐ |
+| (extra) 👁 | Gemini CLI using `httpUrl` and bearer `headers` from the README | `/mcp` lists the same 8 tools; `search_restaurants` returns structured results | ☐ |
 
 ## 7. Genie agent (BRS 4.5): talk to it
 
@@ -128,7 +129,8 @@ Open `http://localhost:3000` → **Try as test user** → pick *Vegetarian + pea
 
 | ID | Say this | Expect | ✓ |
 |---|---|---|---|
-| AGT-01 👁 | "veg biryani under 300 in 30 minutes, no peanuts" | tool calls shown: `search_restaurants` (args include `exclude_allergens: ["peanut"]`, `max_eta_minutes: 30`), `add_to_cart`, `preview_order` (args `max_total: 300`) | ☐ |
+| AGT-01 👁 | "veg dosa under 300, no peanuts" | tool calls shown: `search_restaurants` (args include `exclude_allergens: ["peanut"]`), `add_to_cart`, `preview_order` (args `max_total: 300`) | ☐ |
+| AGT-01 👁 | "veg biryani under 300 in 30 minutes, no peanuts" | if no dish fits, explain the blocker and ask what to relax; do not add an unrelated dish or exceed the ETA | ☐ |
 | AGT-04 ✅👁 | (same chat) | a **preview card** written by the app, ending "Reply **yes**…"; the order is NOT placed yet; no `place_order` in the trace | ☐ |
 | AGT-04 ✅👁 | "yes" | order placed message; tracker appears and moves by itself | ☐ |
 | AGT-02 ✅👁 | New chat. Order something, then at the preview say "make it two" | cart panel shows quantity 2, **new** preview; saying "yes" now orders quantity 2 | ☐ |
@@ -185,6 +187,7 @@ Open `http://localhost:3000` → **Try as test user** → pick *Vegetarian + pea
 
 | Check | Expect | ✓ |
 |---|---|---|
+| First visit | root URL shows "Make it yours", default budget ₹500, profile controls and "Try it now" work | ☐ |
 | Sign-in screen | animated steaming-bowl logo, floating ingredients, "Try as test user" works | ☐ |
 | Chat | messages slide in, typing indicator while waiting, tool calls appear as kitchen "tickets" that get stamped ✓ / ✗ | ☐ |
 | Cart panel | items drop in; totals count smoothly; remembered constraints shown as stickers | ☐ |

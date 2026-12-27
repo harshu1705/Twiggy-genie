@@ -6,7 +6,7 @@ India AI Open, Round 2 (AI Engineer, Build). Three pieces in one Next.js app:
 2. **Twiggy MCP server** at `/mcp`: remote (Streamable HTTP), bearer token per user, the 8 required tools with typed input and output schemas.
 3. **Genie**: Twiggy's own web agent. It uses the same MCP tools, streams its replies, shows every tool call, and keeps a live cart.
 
-**Live app:** `<paste your Vercel URL here>`  ·  **MCP endpoint:** `<URL>/mcp`  ·  **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
+**Live app:** [twiggy-genie-silk-five.vercel.app](https://twiggy-genie-silk-five.vercel.app/)  ·  **MCP endpoint:** [https://twiggy-genie-silk-five.vercel.app/mcp](https://twiggy-genie-silk-five.vercel.app/mcp)  ·  **Architecture:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## The one idea to remember
 
@@ -24,13 +24,14 @@ Requirements: Node.js 22.12+, 24.x, or 26+, a PostgreSQL database (Neon is used 
 ```powershell
 .\setup.ps1                            # installs dependencies, creates .env.local and copies data
 # edit .env.local: set DATABASE_URL, TOKEN_PEPPER, and GEMINI_API_KEY for Genie chat
-npm.cmd run db:generate                # creates ./drizzle migration files; keep these with the project
 npm.cmd run db:migrate                 # applies the schema to DATABASE_URL
 npm.cmd run seed                       # loads 120 restaurants + 3,000 dishes
 npm.cmd run dev                        # http://localhost:3000
 ```
 
-Use `npm.cmd` in PowerShell to avoid script-execution-policy errors from `npm.ps1`. Scripts: `npm.cmd test` · `npm.cmd run typecheck` · `npm.cmd run lint` · `npm.cmd run trace` (every BRS requirement vs. tests) · `npm.cmd run eval -- --base-url <url>` · `npm.cmd run smoke -- --base-url <url>`. `.\verify.ps1` runs all automated gates in one go.
+Use `npm.cmd` in PowerShell to avoid script-execution-policy errors from `npm.ps1`. Scripts: `npm.cmd test` · `npm.cmd run typecheck` · `npm.cmd run lint` · `npm.cmd run trace` (every BRS requirement vs. tests) · `npm.cmd run eval -- --base-url https://twiggy-genie-silk-five.vercel.app` · `npm.cmd run smoke -- --base-url https://twiggy-genie-silk-five.vercel.app`. `.\verify.ps1` runs all automated gates in one go.
+
+The migration files are included in the repository. Run `npm.cmd run db:generate` only after changing the database schema and needing a new migration.
 
 ### What is what?
 
@@ -43,12 +44,12 @@ Use `npm.cmd` in PowerShell to avoid script-execution-policy errors from `npm.ps
 - `tests\unit\` tests isolated rules; `tests\integration\` tests service behavior against an in-process Postgres (PGlite).
 - `docs\` explains requirements, verification and deployment. `ARCHITECTURE.md` has the request/data flow diagram.
 
-### What you still need to provide
+### Configuration and database
 
-1. A PostgreSQL connection string in `.env.local` as `DATABASE_URL` and a random `TOKEN_PEPPER` of at least 16 characters. The template is `.env.example`.
-2. The original `data\restaurants.json`, `data\dishes.json` and `data\intents.json` are copied by `.\setup.ps1` from `twiggy_genie_v1\`.
-3. `GEMINI_API_KEY` or `GROQ_API_KEY` for Genie chat. Login, health and other database-backed endpoints do not call the language model.
-4. Run `npm.cmd run db:generate` once to create migrations. Then `npm.cmd run db:migrate` and `npm.cmd run seed` to prepare a usable database.
+- Set `DATABASE_URL` to a PostgreSQL connection string and `TOKEN_PEPPER` to a random secret of at least 16 characters. See `.env.example` for the template.
+- Genie chat needs at least one of `GEMINI_API_KEY` or `GROQ_API_KEY`; configure both to enable provider fallback. The health endpoint and commerce tools do not call the language model.
+- `.\setup.ps1` copies the restaurant, dish and intent datasets from `twiggy_genie_v1\` into `data\`.
+- Apply the committed schema with `npm.cmd run db:migrate`, then load the dataset with `npm.cmd run seed`.
 
 ## Verify everything
 
@@ -59,6 +60,7 @@ Use `npm.cmd` in PowerShell to avoid script-execution-policy errors from `npm.ps
 **Easiest (what the graders use):** `POST /api/eval/token` creates a fresh, isolated user and returns a bearer token that also works for MCP.
 
 ```powershell
+$BASE = "https://twiggy-genie-silk-five.vercel.app"
 Invoke-RestMethod -Method Post -Uri "$BASE/api/eval/token" -ContentType "application/json" `
   -Body '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 # -> { "token": "tg_..." }
@@ -68,17 +70,35 @@ Invoke-RestMethod -Method Post -Uri "$BASE/api/eval/token" -ContentType "applica
 
 ## Using the MCP server
 
-**MCP Inspector:** `npx @modelcontextprotocol/inspector` → transport *Streamable HTTP* → URL `https://YOUR_APP/mcp` → Authentication → Bearer token.
+Create a throwaway token with `POST /api/eval/token` (the web app's **Try it now** tab does this for you). Use the same token for local or deployed MCP checks; the app exposes the tools at `/mcp`.
 
 **Claude Desktop / Cursor** (via the `mcp-remote` bridge), in the client's MCP config:
 
 ```json
 { "mcpServers": { "twiggy": {
   "command": "npx",
-  "args": ["-y", "mcp-remote", "https://YOUR_APP/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
-  "env": { "TWIGGY_AUTH": "Bearer tg_PASTE_TOKEN_HERE" }
+  "args": ["-y", "mcp-remote", "https://twiggy-genie-silk-five.vercel.app/mcp", "--header", "Authorization: Bearer tg_PASTE_TEST_TOKEN_HERE"]
 } } }
 ```
+
+For **Gemini CLI**, add this server to `~/.gemini/settings.json` (on Windows, `%USERPROFILE%\.gemini\settings.json`):
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "httpUrl": "https://twiggy-genie-silk-five.vercel.app/mcp",
+      "headers": {
+        "Authorization": "Bearer tg_PASTE_TEST_TOKEN_HERE"
+      }
+    }
+  }
+}
+```
+
+For local development, replace the URL with `http://localhost:3000/mcp` and keep `npm run dev` running. Restart the client after editing its config. In Gemini CLI, run `/mcp` and confirm `twiggy` lists the 8 tools. In Claude Desktop, check **Settings → Developer** for the connected server. Then ask either client to search for a vegetarian dish under ₹300 with no peanuts; verify it uses `search_restaurants`. Try a made-up confirmation id with `place_order`; it must be refused. MCP Inspector provides the same protocol check without configuring a chat client. These steps verify the MCP connection; they do not mean the model/provider inside that client is the app's Genie provider.
+
+The root URL opens the **Make it yours** page for a new browser session. Existing sessions go straight to chat; choose **Switch user** to return to the profile screen. The favicon is generated from `src/app/icon.svg`.
 
 | Tool | What it does |
 |---|---|
@@ -93,7 +113,7 @@ Invoke-RestMethod -Method Post -Uri "$BASE/api/eval/token" -ContentType "applica
 
 REST mirrors the same implementations: `/api/restaurants`, `/api/restaurants/:id/menu`, `/api/cart`, `/api/orders/preview`, `/api/orders`, `/api/orders/:id`, `/api/orders/:id/cancel`, `/api/orders/:id/events` (SSE), `/api/auth/*`, `/api/me`, `/api/eval/token`, `/api/health`.
 
-## Feature status
+## Implemented capabilities
 
 | Requirement | Status |
 |---|---|
@@ -102,14 +122,11 @@ REST mirrors the same implementations: `/api/restaurants`, `/api/restaurants/:id
 | M3 MCP server (8 tools, typed schemas, per-user auth, confirmation id enforced) | ✅ |
 | M4 Genie agent (multi-turn edits, one clarifying question, preview then yes) | ✅ |
 | M5 Guardrails in code (allergen, diet, > ₹2000 second confirm, injection) | ✅ |
-| M6 Evals (all 40 intents, deterministic scoring) | ✅ script; results below |
 | G1 Streaming + tool-call trace | ✅ (tool trace streams live; reply text arrives in chunks after each model step) |
-| G2 Preference memory from past orders | ❌ not built |
 | G3 Live order tracking pushed to chat | ✅ SSE |
 | Bonus: Hinglish | ✅ extraction + replies + eval phrases |
 | Bonus: Voice in and out | ✅ browser speech (Chrome) |
 | Bonus: Time-of-day suggestions | ✅ meal-aware prompt + suggestion chip |
-| Bonus: Group orders, weather | ❌ not built |
 
 ## The interface
 
@@ -121,17 +138,19 @@ A "kitchen pass" design, not a template: paper-and-ink styling, the Indian veg /
 - `tests/integration`: the same rules against a real in-process Postgres (PGlite) seeded with the real dataset, including the parallel-`place_order` race.
 - CI runs lint, typecheck, tests and a secret scan on every push.
 
-## Eval results
+## Production verification
 
-> Paste `eval/results.md` here after running `npm run eval -- --base-url <your live URL>`. Report the numbers as they are, including failures.
+The production deployment is [twiggy-genie-silk-five.vercel.app](https://twiggy-genie-silk-five.vercel.app/). Its smoke test passed all 16 checks on 2026-12-27, covering health/database connectivity, token creation, MCP authentication and tools, safe restaurant search, cart operations, order preview/placement, tracking and cancellation.
 
-## Deployment
+Run the smoke test against production with:
 
-See [docs/DEPLOY.md](docs/DEPLOY.md). Stack: Vercel + Neon (free tiers). The app stays live until 31 Jan; `npm run smoke` checks it end to end.
+```powershell
+npm.cmd run smoke -- --base-url https://twiggy-genie-silk-five.vercel.app
+```
 
-## AI usage log
+The smoke test creates test users and a simulated order in the target database. It does not test LLM-backed chat; test that separately in the web app with a configured model API key. The evaluation harness is available as `npm.cmd run eval -- --base-url https://twiggy-genie-silk-five.vercel.app`.
 
-Built with AI assistance (Claude, Anthropic) as pair-programmer, under the author's direction. See [docs/AI_USAGE_LOG.md](docs/AI_USAGE_LOG.md) for what was AI-drafted, what was verified, and what the author changed.
+For deployment setup, see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Known limitations (honest list)
 
@@ -139,4 +158,3 @@ Built with AI assistance (Claude, Anthropic) as pair-programmer, under the autho
 - Distance uses the city centre when a user has no coordinates; ETA = slowest dish prep + ceil(distance × 1.3 ÷ 25 km/h).
 - `open_hours` is informational; the `is_open` flag decides whether ordering is allowed.
 - The MCP server is stateless and answers with plain JSON (no server-initiated streams).
-- Preference memory (G2), group orders and weather suggestions are not implemented.

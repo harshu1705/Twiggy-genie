@@ -33,4 +33,4 @@ if (-not (Test-Path "data\restaurants.json") -or -not (Test-Path "data\dishes.js
   Write-Host "The source restaurant/dish datasets are missing from data\. Seeding requires both files; see README.md." -ForegroundColor Yellow
 }
 
-Write-Host "`nDone. Fill in .env.local, then run npm.cmd run db:generate, npm.cmd run db:migrate, npm.cmd run seed, and npm.cmd run dev." -ForegroundColor Green
+Write-Host "`nDone. Fill in .env.local, then run npm.cmd run db:migrate, npm.cmd run seed, and npm.cmd run dev." -ForegroundColor Green
