@@ -98,8 +98,11 @@ export async function runTurn(args: {
     if ("exclude_allergens" in props && state.constraints.exclusions.length) {
       callArgs.exclude_allergens = mergeExclusions(toList(callArgs.exclude_allergens), state.constraints.exclusions);
     }
+    if (call.name === "search_restaurants") {
+      if (state.constraints.maxTotal !== null) callArgs.max_price = minNum(callArgs.max_price, state.constraints.maxTotal);
+      if (state.constraints.maxEta !== null) callArgs.max_eta_minutes = minNum(callArgs.max_eta_minutes, state.constraints.maxEta);
+    }
     if (call.name === "preview_order" && state.constraints.maxTotal !== null) callArgs.max_total = minNum(callArgs.max_total, state.constraints.maxTotal);
-    if (call.name === "search_restaurants" && state.constraints.maxEta !== null) callArgs.max_eta_minutes = minNum(callArgs.max_eta_minutes, state.constraints.maxEta);
 
     let outcome: McpOutcome;
     if (call.name === "place_order") {

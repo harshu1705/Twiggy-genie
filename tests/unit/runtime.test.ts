@@ -26,7 +26,7 @@ describe("Genie: a normal order, in two turns [AGT-01, AGT-04]", () => {
       ]),
     });
     // constraints were applied by code, not by the model
-    expect(mcp.calls.find((c) => c.name === "search_restaurants")!.args).toEqual({ query: "biryani", exclude_allergens: ["peanut"], max_eta_minutes: 30 });
+    expect(mcp.calls.find((c) => c.name === "search_restaurants")!.args).toEqual({ query: "biryani", exclude_allergens: ["peanut"], max_price: 300, max_eta_minutes: 30 });
     expect(mcp.calls.find((c) => c.name === "add_to_cart")!.args.exclude_allergens).toEqual(["peanut"]);
     expect(mcp.calls.find((c) => c.name === "preview_order")!.args.max_total).toBe(300);
     // the app (not the model) shows the preview and asks for yes
