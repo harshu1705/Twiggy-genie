@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+*.tsbuildinfo
+AGENTS.md
+.github/modernize/.runtime/
+.env
+.env.*
+!.env.example
