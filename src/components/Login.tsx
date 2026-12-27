@@ -56,7 +56,7 @@ export function Login({ onSession }: { onSession: (s: Session) => void }) {
         <ul className="tg-promises">
           <li><b>Allergy-safe</b> every dish is checked, every time</li>
           <li><b>You decide</b> a clear preview, then your yes</li>
-          <li><b>Works anywhere</b> the same menu works inside Claude, ChatGPT and Gemini</li>
+          <li><b>Connects to MCP clients</b> such as Claude Desktop and Gemini CLI</li>
         </ul>
       </section>
 
